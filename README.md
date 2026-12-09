@@ -540,6 +540,40 @@ deployment = ImageUpdater.setImage( deployment, "new-image:0.0.3" );
 deployment = ImageUpdater.setImage( deployment, "new-image:0.0.3", "nginx" );
 ```
 
+##### Update Container Environment Variables
+
+If you want to reuse an existing definition of a `Pod` or `Deployment`, but with different environment variables.
+For example, this can be useful for running test with different configurations of the container.
+
+Define your `Pod` or `Deployment` as normal and then update the image using the `EnvironmentUpdater` prior to adding it to the `TestKube`.
+
+The following methods are available:
+* `setEnv` - Set a single environment variable.
+* `setEnvs` - Set multiple environment variables.
+* `removeEnv` - Removing a single environment variable.
+* `clearEnvs` - Clearing all defined environment variables.
+
+```java
+Pod pod = NginxResources.SIMPLE_NGINX_POD;
+// set pod env on first container.
+pod = EnvironmentUpdater.setEnv( pod, "env-name", "env-value" );
+// set pod env on named container.
+pod = EnvironmentUpdater.setEnv( pod, "env-name", "env-value" "nginx" );
+// set pod envs on first container.
+Map<String,String> envs = Map.of( "env1", "value1", "env2", "value2" );
+pod = EnvironmentUpdater.setEnvs( pod, envs );
+// set pod envs on named container.
+pod = EnvironmentUdpater.setEnvs( pod, envs, "nginx" );
+// remove env on first container.
+pod = EnvironmentUpdater.removeEnv( pod, "env-name" );
+// remove env on named container.
+pod = EnvironmentUpdater.removeEnv( pod, "env-name", "nginx" );
+// clear all envs on first container.
+pod = EnvironmentUpdater.clearEnvs( pod );
+// clear all envs on named container.
+pod = EnvironmentUpdater.clearEnvs( pod, "nginx" );
+```
+
 ##### Mount Local File
 
 If you need to test different configurations of a `Pod` or `Deployment` which requires changing a container file.
