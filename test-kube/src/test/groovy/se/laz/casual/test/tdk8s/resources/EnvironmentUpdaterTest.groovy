@@ -143,10 +143,10 @@ class EnvironmentUpdaterTest extends Specification
         actual == dep1
         
         when:
-        actual = EnvironmentUpdater.removeEnv( dep1, "other" )
-        
+        actual = EnvironmentUpdater.removeEnv( dep2, "other" )
+
         then:
-        actual == dep1
+        actual == dep2
     }
 
     def "Remove environment variable from deployment, was present."()
@@ -180,16 +180,25 @@ class EnvironmentUpdaterTest extends Specification
     {
         when:
         EnvironmentUpdater.setEnv( pod as Pod, name, value )
-        
+
         then:
         thrown NullPointerException
-        
+
+        where:
+        pod  | name  | value
+        null | name1 | value1
+        pod1 | null  | value1
+        pod1 | name1 | null
+    }
+
+    def "Add environment variable to named container in pod, with nulls, throws NullPointerException."()
+    {
         when:
         EnvironmentUpdater.setEnv( pod as Pod, name, value, container )
-        
+
         then:
         thrown NullPointerException
-        
+
         where:
         pod  | name  | value  | container
         null | name1 | value1 | containerName
@@ -206,6 +215,15 @@ class EnvironmentUpdaterTest extends Specification
         then:
         thrown NullPointerException
 
+        where:
+        dep  | name  | value
+        null | name1 | value1
+        dep1 | null  | value1
+        dep1 | name1 | null
+    }
+
+    def "Add environment variable to named container in deployment, with nulls, throws NullPointerException."()
+    {
         when:
         EnvironmentUpdater.setEnv( dep as Deployment, name, value, container )
 
@@ -215,25 +233,33 @@ class EnvironmentUpdaterTest extends Specification
         where:
         dep  | name  | value  | container
         null | name1 | value1 | containerName
-        pod1 | null  | value1 | containerName
-        pod1 | name1 | null   | containerName
-        pod1 | name1 | value1 | null
+        dep1 | null  | value1 | containerName
+        dep1 | name1 | null   | containerName
+        dep1 | name1 | value1 | null
     }
 
     def "Remove environment variable from pod, with nulls, throws NullPointerException."()
     {
         when:
         EnvironmentUpdater.removeEnv( pod as Pod, name )
-        
+
         then:
         thrown NullPointerException
-        
+
+        where:
+        pod  | name
+        null | name1
+        pod1 | null
+    }
+
+    def "Remove environment variable from named container in pod, with nulls, throws NullPointerException."()
+    {
         when:
         EnvironmentUpdater.removeEnv( pod as Pod, name, container )
-        
+
         then:
         thrown NullPointerException
-        
+
         where:
         pod  | name  | container
         null | name1 | containerName
@@ -249,6 +275,14 @@ class EnvironmentUpdaterTest extends Specification
         then:
         thrown NullPointerException
 
+        where:
+        dep  | name
+        null | name1
+        dep1 | null
+    }
+
+    def "Remove environment variable from named container in deployment, with nulls, throws NullPointerException."()
+    {
         when:
         EnvironmentUpdater.removeEnv( dep as Deployment, name, container )
 
@@ -322,7 +356,7 @@ class EnvironmentUpdaterTest extends Specification
         actual == dep4
         
         when:
-        actual == EnvironmentUpdater.setEnvs( dep3, envs )
+        actual = EnvironmentUpdater.setEnvs( dep3, envs )
         
         then:
         actual == dep4
@@ -350,16 +384,24 @@ class EnvironmentUpdaterTest extends Specification
     {
         when:
         EnvironmentUpdater.setEnvs( pod as Pod, map )
-        
+
         then:
         thrown NullPointerException
-        
+
+        where:
+        pod  | map
+        null | envs
+        pod1 | null
+    }
+
+    def "Add multiple environment variables to named container in pod, with nulls, throws NullPointerException."()
+    {
         when:
         EnvironmentUpdater.setEnvs( pod as Pod, map, container )
-        
+
         then:
         thrown NullPointerException
-        
+
         where:
         pod  | map  | container
         null | envs | containerName
@@ -375,6 +417,14 @@ class EnvironmentUpdaterTest extends Specification
         then:
         thrown NullPointerException
 
+        where:
+        dep  | map
+        null | envs
+        dep1 | null
+    }
+
+    def "Add multiple environment variables to named container in deployment, with nulls, throws NullPointerException."()
+    {
         when:
         EnvironmentUpdater.setEnvs( dep as Deployment, map, container )
 
@@ -458,7 +508,16 @@ class EnvironmentUpdaterTest extends Specification
     def "Clear environment variables from pod, with nulls, throws NullPointerException."()
     {
         when:
-        EnvironmentUpdater.clearEnvs( pod as Pod )
+        EnvironmentUpdater.clearEnvs( null as Pod )
+
+        then:
+        thrown NullPointerException
+    }
+
+    def "Clear environment variables from named container in pod, with nulls, throws NullPointerException."()
+    {
+        when:
+        EnvironmentUpdater.clearEnvs( pod as Pod, container )
 
         then:
         thrown NullPointerException
@@ -472,7 +531,16 @@ class EnvironmentUpdaterTest extends Specification
     def "Clear environment variables from deployment, with nulls, throws NullPointerException."()
     {
         when:
-        EnvironmentUpdater.clearEnvs( dep as Deployment )
+        EnvironmentUpdater.clearEnvs( null as Deployment )
+
+        then:
+        thrown NullPointerException
+    }
+
+    def "Clear environment variables from named container in deployment, with nulls, throws NullPointerException."()
+    {
+        when:
+        EnvironmentUpdater.clearEnvs( dep as Deployment, container )
 
         then:
         thrown NullPointerException
