@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025, The casual project. All rights reserved.
+ * Copyright (c) 2025 - 2026, The casual project. All rights reserved.
  *
  * This software is licensed under the MIT license, https://opensource.org/licenses/MIT
  */
@@ -78,6 +78,22 @@ class DeleteResourceWatcherTest extends Specification
 
         then:
         noExceptionThrown()
+    }
+
+    def "Close closes underlying watches without waiting for deletion events."()
+    {
+        given:
+        PodResource resource = Mock()
+        Watch watch = Mock()
+        1* resource.watch( _ ) >> watch
+
+        when:
+        DeleteResourceWatcher<Pod> instance = new DeleteResourceWatcher<>( resource )
+        instance.close()
+        instance.close()
+
+        then:
+        1* watch.close()
     }
 
     PodResource mockWatchDeletePodResource( PodResource resource, Pod pod )

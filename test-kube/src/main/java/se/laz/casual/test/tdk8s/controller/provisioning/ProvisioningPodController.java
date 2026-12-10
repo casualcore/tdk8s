@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025, The casual project. All rights reserved.
+ * Copyright (c) 2025 - 2026, The casual project. All rights reserved.
  *
  * This software is licensed under the MIT license, https://opensource.org/licenses/MIT
  */
@@ -7,6 +7,7 @@
 package se.laz.casual.test.tdk8s.controller.provisioning;
 
 import io.fabric8.kubernetes.api.model.Pod;
+import io.fabric8.kubernetes.api.model.StatusDetails;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.dsl.PodResource;
 import se.laz.casual.test.tdk8s.store.ResourcesStore;
@@ -69,10 +70,19 @@ public class ProvisioningPodController implements ProvisionableAsync
         for( Map.Entry<String, Pod> entry : resourcesStore.getPods().entrySet() )
         {
             PodResource podResource = client.pods().resource( entry.getValue() );
-            deleteWatchers.add( new DeleteResourceWatcher<>( podResource ) );
+            DeleteResourceWatcher<Pod> watcher = new DeleteResourceWatcher<>( podResource );
 
-            podResource.delete();
-            logger.log( DEBUG, () -> "Pod deleted: " + entry.getKey() );
+            List<StatusDetails> deleted = podResource.delete();
+            if( deleted != null && !deleted.isEmpty() )
+            {
+                deleteWatchers.add( watcher );
+                logger.log( DEBUG, () -> "Pod deleted: " + entry.getKey() );
+            }
+            else
+            {
+                watcher.close();
+                logger.log( DEBUG, () -> "Pod not found for deletion: " + entry.getKey() );
+            }
         }
     }
 
