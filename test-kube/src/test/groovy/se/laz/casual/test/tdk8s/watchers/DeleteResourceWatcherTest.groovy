@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025, The casual project. All rights reserved.
+ * Copyright (c) 2025 - 2026, The casual project. All rights reserved.
  *
  * This software is licensed under the MIT license, https://opensource.org/licenses/MIT
  */
@@ -80,11 +80,36 @@ class DeleteResourceWatcherTest extends Specification
         noExceptionThrown()
     }
 
+    def "Delete watcher on missing resource is cancelled early, closing the watches for the resource."()
+    {
+        given:
+        Pod pod = Mock()
+        PodResource resource = Mock()
+        mockWatchNoDeletePodResource( resource, pod )
+
+        when:
+        DeleteResourceWatcher<Pod> instance = new DeleteResourceWatcher<>( resource )
+        instance.cancel()
+
+        then:
+        noExceptionThrown()
+    }
+
     PodResource mockWatchDeletePodResource( PodResource resource, Pod pod )
     {
         Watch watch = Mock()
         1* resource.watch( _ ) >> { Watcher watcher ->
             watcher.eventReceived( Watcher.Action.DELETED, pod )
+            return watch
+        }
+        1* watch.close()
+        return resource
+    }
+
+    PodResource mockWatchNoDeletePodResource( PodResource resource, Pod pod )
+    {
+        Watch watch = Mock()
+        1* resource.watch( _ ) >> { Watcher watcher ->
             return watch
         }
         1* watch.close()

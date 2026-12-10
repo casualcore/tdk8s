@@ -7,6 +7,7 @@
 package se.laz.casual.test.tdk8s.controller.provisioning;
 
 import io.fabric8.kubernetes.api.model.ConfigMap;
+import io.fabric8.kubernetes.api.model.StatusDetails;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.dsl.Resource;
 import se.laz.casual.test.tdk8s.store.ResourcesStore;
@@ -64,10 +65,19 @@ public class ProvisioningConfigMapController implements ProvisionableAsync
         for( Map.Entry<String, ConfigMap> entry : resourcesStore.getConfigMaps().entrySet() )
         {
             Resource<ConfigMap> configMapResource = client.configMaps().resource( entry.getValue() );
-            deleteWatchers.add( new DeleteResourceWatcher<>( configMapResource ) );
+            DeleteResourceWatcher<ConfigMap> watcher = new DeleteResourceWatcher<>( configMapResource );
 
-            configMapResource.delete();
+            List<StatusDetails> sd = configMapResource.delete();
             logger.log( DEBUG, () -> "ConfigMap deleted: " + entry.getKey() );
+
+            // If status is empty the resource does not exist, cancel the watch.
+            if( sd.isEmpty() )
+            {
+                watcher.cancel();
+                continue;
+            }
+
+            deleteWatchers.add( watcher );
         }
     }
 
