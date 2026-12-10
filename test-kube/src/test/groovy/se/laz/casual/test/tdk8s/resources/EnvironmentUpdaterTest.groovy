@@ -438,6 +438,22 @@ class EnvironmentUpdaterTest extends Specification
         dep1 | envs | null
     }
 
+    def "Add multiple environment variables but map contains nulls, throws IllegalArgumentException."()
+    {
+        when:
+        EnvironmentUpdater.setEnvs( pod1, map )
+
+        then:
+        thrown IllegalArgumentException
+
+        where:
+        map << [
+                [( null ): "value", "key2": "value"],
+                ["key1": ( null ), "key2": "value"],
+                [( null ): ( null ), "key2": "value"]
+        ]
+    }
+
     def "Add multiple environment variables to pod, with invalid container, throws ResourceNotFoundException."()
     {
         when:

@@ -320,6 +320,10 @@ public final class EnvironmentUpdater
     {
         validate( resource );
         Objects.requireNonNull( envs, "Envs map is null." );
+        if( envs.containsKey( null ) || envs.containsValue( null ) )
+        {
+            throw new IllegalArgumentException( "Envs map contains nulls." );
+        }
     }
 
     private static int findValidContainer( String container, IntSupplier containerFinder )
