@@ -50,9 +50,12 @@ allprojects{
   } 
 }
 
+allprojects {
+    apply from: "$rootProject.projectDir/versions.gradle"
+}
+
 subprojects{
   apply plugin: 'jacoco'
-  apply from: "$rootProject.projectDir/versions.gradle"
   apply plugin: 'java-library'
   apply from: "$rootProject.projectDir/publish.gradle"
 

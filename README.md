@@ -210,7 +210,7 @@ For example, you can create your own custom instance of `KubernetesClient` and p
 builder for `tdk8s` to be used for communicating with the `k8s` `SUT`:
 
 ```java
-TestKube.newBuilder().client( myClient ).build()
+TestKube.newBuilder().client( myClient ).build();
 ```
 
 The `TestKube` object, once created, facilitates establishing a connection to the `k8s` resources via `Service` resources using the `getConnection` 
@@ -220,7 +220,7 @@ your test code.
 ```java
 TestKube instance; // defined.
 
-try( KubeConnection connection: instance.getConnection( "myService", 8080 ) )
+try( KubeConnection connection = instance.getConnection( "myService", 8080 ) )
 {
     String host = connection.getHostName();
     int port = connection.getPort();
@@ -323,7 +323,7 @@ ExecResult result = instance.getController().executeCommand( podAlias, "sh", "-c
 
 Asynchronous example:
 ```java
-CompletableFuture<ExecResult> future = instance.getController().executeCommand( podAlias, "sh", "-c", "sleep 5;echo -n hello" );
+CompletableFuture<ExecResult> future = instance.getController().executeCommandAsync( podAlias, "sh", "-c", "sleep 5;echo -n hello" );
 // do your work
 ExecResult result = future.join();
 ```
@@ -345,7 +345,7 @@ String fullLog = instance.getController().getLog( podAlias );
 String lastTen = instance.getController().getLogTail( podName, 10 );
 
 // Get lines from log after provided date.
-ZoneDateTime afterInit = ZonedDateTime.now();
+ZonedDateTime afterInit = ZonedDateTime.now();
 String since = afterInit.format( DateTimeFormatter.ISO_OFFSET_DATE_TIME );
 String sinceLog = instance.getController().getLogSince( podAlias, since );
 ```
@@ -383,7 +383,7 @@ should be ideally used within a `try-with-resources` block to ensure the connect
 ```java
 TestKube instance; // defined.
 
-try( KubeConnection connection: instance.getPortForwardConnection( "mypod", 8080 ) )
+try( KubeConnection connection = instance.getPortForwardConnection( "mypod", 8080 ) )
 {
     String host = connection.getHostName();
     int port = connection.getPort();
@@ -517,6 +517,7 @@ It is recommended to create helper methods to simplify the creation of `k8s` res
 Some simple helpers are also provided in the `se.laz.casual.test.tdk8s.resources` package for common operations:
 
 * Updating the image used by a `Pod` or `Deployment` container.
+* Updating environment variables on a `Pod` or `Deployment` container.
 * Mount a local file on a `Pod` or `Deployment` container.
 
 ##### Update Container Images
@@ -538,6 +539,58 @@ Deployment deployment = NginxResources.SIMPLE_NGINX_DEPLOYMENT;
 deployment = ImageUpdater.setImage( deployment, "new-image:0.0.3" );
 // set deployment image on named container.
 deployment = ImageUpdater.setImage( deployment, "new-image:0.0.3", "nginx" );
+```
+
+##### Update Container Environment Variables
+
+If you want to reuse an existing definition of a `Pod` or `Deployment`, but with different environment variables.
+For example, this can be useful for running test with different configurations of the container.
+
+Define your `Pod` or `Deployment` as normal and then update the environment variables using the `EnvironmentUpdater` prior to adding it to the `TestKube`.
+
+The following methods are available:
+* `setEnv` - Set a single environment variable.
+* `setEnvs` - Set multiple environment variables.
+* `removeEnv` - Removing a single environment variable.
+* `clearEnvs` - Clearing all defined environment variables.
+
+```java
+Pod pod = NginxResources.SIMPLE_NGINX_POD;
+// set pod env on first container.
+pod = EnvironmentUpdater.setEnv( pod, "env-name", "env-value" );
+// set pod env on named container.
+pod = EnvironmentUpdater.setEnv( pod, "env-name", "env-value", "nginx" );
+// set pod envs on first container.
+Map<String, String> envs = Map.of( "env1", "value1", "env2", "value2" );
+pod = EnvironmentUpdater.setEnvs( pod, envs );
+// set pod envs on named container.
+pod = EnvironmentUpdater.setEnvs( pod, envs, "nginx" );
+// remove env on first container.
+pod = EnvironmentUpdater.removeEnv( pod, "env-name" );
+// remove env on named container.
+pod = EnvironmentUpdater.removeEnv( pod, "env-name", "nginx" );
+// clear all envs on first container.
+pod = EnvironmentUpdater.clearEnvs( pod );
+// clear all envs on named container.
+pod = EnvironmentUpdater.clearEnvs( pod, "nginx" );
+
+Deployment deployment = NginxResources.SIMPLE_NGINX_DEPLOYMENT;
+// set deployment env on first container.
+deployment = EnvironmentUpdater.setEnv( deployment, "env-name", "env-value" );
+// set deployment env on named container.
+deployment = EnvironmentUpdater.setEnv( deployment, "env-name", "env-value", "nginx" );
+// set deployment envs on first container.
+deployment = EnvironmentUpdater.setEnvs( deployment, envs );
+// set deployment envs on named container.
+deployment = EnvironmentUpdater.setEnvs( deployment, envs, "nginx" );
+// remove deployment env on first container.
+deployment = EnvironmentUpdater.removeEnv( deployment, "env-name" );
+// remove deployment env on named container.
+deployment = EnvironmentUpdater.removeEnv( deployment, "env-name", "nginx" );
+// clear all deployment envs on first container.
+deployment = EnvironmentUpdater.clearEnvs( deployment );
+// clear all deployment envs on named container.
+deployment = EnvironmentUpdater.clearEnvs( deployment, "nginx" );
 ```
 
 ##### Mount Local File
