@@ -114,9 +114,14 @@ public class DeleteResourceWatcher<T>
      */
     public void waitUntilDeleted()
     {
-        watcher.waitUntilDeleted();
-
-        closeAllWatches();
+        try
+        {
+            watcher.waitUntilDeleted();
+        }
+        finally
+        {
+            closeAllWatches();
+        }
     }
 
     /**
@@ -140,13 +145,13 @@ public class DeleteResourceWatcher<T>
     /**
      * Cancel the watcher, without waiting for deletions.
      */
-    public void cancel( )
+    public void cancel()
     {
         watcher.cancel();
         closeAllWatches();
     }
 
-    private void closeAllWatches( )
+    private void closeAllWatches()
     {
         for( Watch w : watches )
         {

@@ -22,6 +22,7 @@ import java.util.concurrent.TimeUnit;
 
 import static java.lang.System.Logger.Level.DEBUG;
 import static se.laz.casual.test.tdk8s.TestKube.RESOURCE_LABEL_NAME;
+import static se.laz.casual.test.tdk8s.watchers.WatcherStatusChecker.continueWatching;
 
 /**
  * Controls the provisioning of Deployment resources.
@@ -92,19 +93,14 @@ public class ProvisioningDeploymentController implements ScaleOperation<Deployme
             DeleteResourceWatcher<Pod> podWatcher = new DeleteResourceWatcher<>( podList );
 
 
-            List<StatusDetails> sd = deploymentResource.delete();
+            List<StatusDetails> deleteStatus = deploymentResource.delete();
             logger.log( DEBUG, () -> "Deployment deleted: " + entry.getKey() );
 
-            // If status is empty the resource does not exist, cancel the watches.
-            if( sd.isEmpty() )
+            if( continueWatching( deleteStatus, deploymentWatcher, podWatcher ) )
             {
-                deploymentWatcher.cancel();
-                podWatcher.cancel();
-                continue;
+                deleteResourceWatchers.add( deploymentWatcher );
+                deleteResourceWatchers.add( podWatcher );
             }
-
-            deleteResourceWatchers.add( deploymentWatcher );
-            deleteResourceWatchers.add( podWatcher );
         }
     }
 

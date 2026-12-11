@@ -78,7 +78,7 @@ public class DeleteWatcher<T> implements Watcher<T>
     public void cancel()
     {
         logger.log( DEBUG, () -> "Watcher has been cancelled." );
-        while( deleteLatch.getCount() !=0 )
+        while( deleteLatch.getCount() != 0 )
         {
             deleteLatch.countDown();
         }

@@ -19,6 +19,7 @@ import java.util.Map;
 
 import static java.lang.System.Logger.Level.DEBUG;
 import static se.laz.casual.test.tdk8s.TestKube.RESOURCE_LABEL_NAME;
+import static se.laz.casual.test.tdk8s.watchers.WatcherStatusChecker.continueWatching;
 
 /**
  * Controls the provisioning of Service resources.
@@ -67,17 +68,13 @@ public class ProvisioningServiceController implements ProvisionableAsync
             ServiceResource<Service> serviceResource = client.services().resource( entry.getValue() );
             DeleteResourceWatcher<Service> watcher = new DeleteResourceWatcher<>( serviceResource );
 
-            List<StatusDetails> sd = serviceResource.delete();
+            List<StatusDetails> deleteStatus = serviceResource.delete();
             logger.log( DEBUG, () -> "Service deleted: " + entry.getKey() );
 
-            // If status is empty the resource does not exist, cancel the watch.
-            if( sd.isEmpty() )
+            if( continueWatching( deleteStatus, watcher ) )
             {
-                watcher.cancel();
-                continue;
+                deleteWatchers.add( watcher );
             }
-
-            deleteWatchers.add( watcher );
         }
     }
 

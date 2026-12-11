@@ -20,6 +20,7 @@ import java.util.concurrent.TimeUnit;
 
 import static java.lang.System.Logger.Level.DEBUG;
 import static se.laz.casual.test.tdk8s.TestKube.RESOURCE_LABEL_NAME;
+import static se.laz.casual.test.tdk8s.watchers.WatcherStatusChecker.continueWatching;
 
 /**
  * Controls the provisioning of Pod resources.
@@ -72,17 +73,13 @@ public class ProvisioningPodController implements ProvisionableAsync
             PodResource podResource = client.pods().resource( entry.getValue() );
             DeleteResourceWatcher<Pod> watcher = new DeleteResourceWatcher<>( podResource );
 
-            List<StatusDetails> sd = podResource.delete();
+            List<StatusDetails> deleteStatus = podResource.delete();
             logger.log( DEBUG, () -> "Pod deleted: " + entry.getKey() );
 
-            // If status is empty the resource does not exist, cancel the watch.
-            if( sd.isEmpty() )
+            if( continueWatching( deleteStatus, watcher ) )
             {
-                watcher.cancel();
-                continue;
+                deleteWatchers.add( watcher );
             }
-
-            deleteWatchers.add( watcher );
         }
     }
 

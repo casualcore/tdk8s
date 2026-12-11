@@ -208,17 +208,23 @@ class ProvisioningControllerTest extends Specification
         store.putService( serviceName, expectedSvc )
         store.putConfigMap( configMapName, expectedConfigMap )
 
-        mockDeleteMissingDeployment( expectedDeployment )
+        mockDeleteMissingDeployment( expectedDeployment, deleteStatus )
         mockWatchDeleteDeploymentPods( deploymentName, 0 )
-        mockDeleteMissingPod( expectedPod )
-        mockDeleteMissingService( expectedSvc )
-        mockDeleteMissingConfigMap( expectedConfigMap )
+        mockDeleteMissingPod( expectedPod, deleteStatus )
+        mockDeleteMissingService( expectedSvc, deleteStatus )
+        mockDeleteMissingConfigMap( expectedConfigMap, deleteStatus )
 
         when:
         instance.destroy(  )
 
         then:
         noExceptionThrown(  )
+
+        where:
+        deleteStatus << [
+                [], null
+        ]
+
     }
 
     def "destroyAsync deletes all managed resources in store."()
@@ -523,10 +529,10 @@ class ProvisioningControllerTest extends Specification
         1* pr.delete() >> [Mock( StatusDetails )]
     }
 
-    void mockDeleteMissingPod( Pod pod )
+    void mockDeleteMissingPod( Pod pod, List<StatusDetails> deleteStatus )
     {
         PodResource pr = mockWatchNoDeletePod( pod )
-        1* pr.delete() >> Collections.emptyList(  )
+        1* pr.delete() >> deleteStatus
     }
 
     void mockDeleteDeployment( Deployment deployment )
@@ -542,7 +548,7 @@ class ProvisioningControllerTest extends Specification
         1* dr.delete() >> [Mock( StatusDetails )]
     }
 
-    void mockDeleteMissingDeployment( Deployment deployment )
+    void mockDeleteMissingDeployment( Deployment deployment, List<StatusDetails> deleteStatus )
     {
         RollableScalableResource<Deployment> dr = mockDeploymentResource( deployment )
 
@@ -551,7 +557,7 @@ class ProvisioningControllerTest extends Specification
             return watch
         }
         1* watch.close()
-        1* dr.delete() >> Collections.emptyList(  )
+        1* dr.delete() >> deleteStatus
     }
 
     void mockWatchDeleteDeploymentPods( String name, int count )
@@ -581,7 +587,7 @@ class ProvisioningControllerTest extends Specification
         1* sr.delete() >> [Mock( StatusDetails )]
     }
 
-    void mockDeleteMissingService( Service service )
+    void mockDeleteMissingService( Service service, List<StatusDetails> deleteStatus )
     {
         ServiceResource sr = mockServiceResource( service )
         Watch watch = Mock( )
@@ -589,7 +595,7 @@ class ProvisioningControllerTest extends Specification
             return watch
         }
         1* watch.close()
-        1* sr.delete() >> Collections.emptyList(  )
+        1* sr.delete() >> deleteStatus
     }
 
     void mockDeleteConfigMap( ConfigMap configMap )
@@ -604,7 +610,7 @@ class ProvisioningControllerTest extends Specification
         1* cr.delete() >> [Mock( StatusDetails )]
     }
 
-    void mockDeleteMissingConfigMap( ConfigMap configMap )
+    void mockDeleteMissingConfigMap( ConfigMap configMap, List<StatusDetails> deleteStatus )
     {
         Resource<ConfigMap> cr = mockConfigMapResource( configMap )
         Watch watch = Mock( )
@@ -612,7 +618,7 @@ class ProvisioningControllerTest extends Specification
             return watch
         }
         1* watch.close()
-        1* cr.delete() >> Collections.emptyList(  )
+        1* cr.delete() >> deleteStatus
     }
 
 }

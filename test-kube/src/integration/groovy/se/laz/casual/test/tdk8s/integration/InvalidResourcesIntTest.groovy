@@ -31,12 +31,26 @@ class InvalidResourcesIntTest extends Specification
     @Shared
     String id = InvalidResourcesIntTest.class.getSimpleName(  )
 
-    def "invalid pod definition, throws KubernetesClientException."()
+    def setupSpec()
     {
-        given:
-        List<Pod> pods = client.pods(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  )
-        assert pods.size() == 0
+        assertNoResourcesPresent()
+    }
 
+    def cleanupSpec()
+    {
+        assertNoResourcesPresent()
+    }
+
+    void assertNoResourcesPresent()
+    {
+        assert client.pods(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  ).size(  ) == 0
+        assert client.apps(  ).deployments(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  ).size() == 0
+        assert client.services(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  ).size() == 0
+        assert client.configMaps(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  ).size() == 0
+    }
+
+    def "invalid pod definition, throws KubernetesClientException, destroy completes in cleanup."()
+    {
         Pod pod = NginxResources.SIMPLE_NGINX_POD
         pod = pod.edit(  ).editSpec(  ).editContainer( 0 )
                 .addNewEnv(  ).withName( null ).withValue( "my val" ).endEnv(  )
@@ -51,20 +65,16 @@ class InvalidResourcesIntTest extends Specification
 
         then:
         def e = thrown( KubernetesClientException )
+        e.getCode(  ) == 422
         e.getMessage(  ).contains( 'Pod "nginx-test" is invalid' )
 
         cleanup:
         instance.destroy(  )
-        pods = client.pods(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  )
-        assert pods.size() == 0
     }
 
-    def "invalid deployment definition, throws KubernetesClientException."()
+    def "invalid deployment definition, throws KubernetesClientException, destroy completes in cleanup."()
     {
         given:
-        List<Deployment> deployments = client.apps(  ).deployments(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  )
-        assert deployments.size() == 0
-
         Deployment dep = NginxResources.SIMPLE_NGINX_DEPLOYMENT
         dep = dep.edit(  ).editSpec(  ).editTemplate(  ).editSpec(  ).editContainer( 0 )
                 .addNewEnv(  ).withName( null ).withValue( "my val" ).endEnv(  )
@@ -79,20 +89,16 @@ class InvalidResourcesIntTest extends Specification
 
         then:
         def e = thrown( KubernetesClientException )
+        e.getCode(  ) == 422
         e.getMessage(  ).contains( 'Deployment.apps "nginx-deployment" is invalid' )
 
         cleanup:
         instance.destroy(  )
-        deployments = client.apps(  ).deployments(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  )
-        assert deployments.size() == 0
     }
 
-    def "invalid service definition, throws KubernetesClientException."()
+    def "invalid service definition, throws KubernetesClientException, destroy completes in cleanup."()
     {
         given:
-        List<Service> services = client.services(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  )
-        assert services.size() == 0
-
         Service service = NginxResources.SIMPLE_NGINX_SERVICE
         service = service.edit(  ).editSpec()
                 .editFirstPort(  ).withPort( 100000 ).endPort(  )
@@ -107,20 +113,16 @@ class InvalidResourcesIntTest extends Specification
 
         then:
         def e = thrown( KubernetesClientException )
+        e.getCode(  ) == 422
         e.getMessage(  ).contains( 'Service "nginx-service" is invalid' )
 
         cleanup:
         instance.destroy(  )
-        services = client.services(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  )
-        assert services.size() == 0
     }
 
-    def "invalid configmap definition, throws KubernetesClientException."()
+    def "invalid configmap definition, throws KubernetesClientException, destroy completes in cleanup."()
     {
         given:
-        List<ConfigMap> configMaps = client.configMaps(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  )
-        assert configMaps.size() == 0
-
         Path configFile = Paths.get("./src/integration/resources/configFile.txt")
         ConfigMap configMap = ConfigMapFactory.fromFile( "map", configFile )
         configMap = configMap.edit(  )
@@ -136,11 +138,39 @@ class InvalidResourcesIntTest extends Specification
 
         then:
         def e = thrown( KubernetesClientException )
+        e.getCode(  ) == 422
         e.getMessage(  ).contains( 'ConfigMap "map" is invalid' )
 
         cleanup:
         instance.destroy(  )
-        configMaps = client.configMaps(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  )
-        assert configMaps.size() == 0
+    }
+
+    def "multiple resources, one invalid causes init failure, cleanup still works."()
+    {
+        given:
+        Path configFile = Paths.get("./src/integration/resources/configFile.txt")
+        ConfigMap configMap = ConfigMapFactory.fromFile( "map", configFile )
+        Pod pod = NginxResources.SIMPLE_NGINX_POD
+        pod = pod.edit(  ).editSpec(  ).editContainer( 0 )
+                .addNewEnv(  ).withName( null ).withValue( "my val" ).endEnv(  )
+                .endContainer(  ).endSpec(  ).build(  )
+
+        TestKube instance = TestKube.newBuilder(  ).label( id )
+                .addConfigMap( "good", configMap )
+                .addPod( "bad", pod )
+                .build(  )
+
+        when:
+        instance.init()
+
+        then:
+        def e = thrown( KubernetesClientException )
+        e.getCode(  ) == 422
+        e.getMessage(  ).contains( 'Pod "nginx-test" is invalid' )
+        assert client.configMaps(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  ).size() == 1
+        assert client.pods(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  ).size(  ) == 0
+
+        cleanup:
+        instance.destroy(  )
     }
 }
