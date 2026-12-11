@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025, The casual project. All rights reserved.
+ * Copyright (c) 2025 - 2026, The casual project. All rights reserved.
  *
  * This software is licensed under the MIT license, https://opensource.org/licenses/MIT
  */
@@ -44,6 +44,27 @@ class DeleteWatcherTest extends Specification
 
         when:
         instance.eventReceived( Watcher.Action.DELETED, Mock( Pod ) )
+        complete.await()
+
+        then:
+        future.isDone()
+    }
+
+    def "Wait for delete, cancelled."()
+    {
+        given:
+        CountDownLatch complete = new CountDownLatch(1 )
+
+        when:
+        CompletableFuture<Void> future = CompletableFuture.supplyAsync( ()->{ instance.waitUntilDeleted(); complete.countDown(  ) } )
+        instance.eventReceived( Watcher.Action.ADDED, Mock( Pod ) )
+        complete.await( 1, TimeUnit.MILLISECONDS )
+
+        then:
+        !future.isDone(  )
+
+        when:
+        instance.cancel()
         complete.await()
 
         then:

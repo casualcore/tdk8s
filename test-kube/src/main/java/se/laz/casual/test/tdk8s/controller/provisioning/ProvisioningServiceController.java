@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025, The casual project. All rights reserved.
+ * Copyright (c) 2025 - 2026, The casual project. All rights reserved.
  *
  * This software is licensed under the MIT license, https://opensource.org/licenses/MIT
  */
@@ -7,6 +7,7 @@
 package se.laz.casual.test.tdk8s.controller.provisioning;
 
 import io.fabric8.kubernetes.api.model.Service;
+import io.fabric8.kubernetes.api.model.StatusDetails;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.dsl.ServiceResource;
 import se.laz.casual.test.tdk8s.store.ResourcesStore;
@@ -18,6 +19,7 @@ import java.util.Map;
 
 import static java.lang.System.Logger.Level.DEBUG;
 import static se.laz.casual.test.tdk8s.TestKube.RESOURCE_LABEL_NAME;
+import static se.laz.casual.test.tdk8s.watchers.WatcherStatusChecker.continueWatching;
 
 /**
  * Controls the provisioning of Service resources.
@@ -64,10 +66,15 @@ public class ProvisioningServiceController implements ProvisionableAsync
         for( Map.Entry<String, Service> entry : resourcesStore.getServices().entrySet() )
         {
             ServiceResource<Service> serviceResource = client.services().resource( entry.getValue() );
-            deleteWatchers.add( new DeleteResourceWatcher<>( serviceResource ) );
+            DeleteResourceWatcher<Service> watcher = new DeleteResourceWatcher<>( serviceResource );
 
-            serviceResource.delete();
+            List<StatusDetails> deleteStatus = serviceResource.delete();
             logger.log( DEBUG, () -> "Service deleted: " + entry.getKey() );
+
+            if( continueWatching( deleteStatus, watcher ) )
+            {
+                deleteWatchers.add( watcher );
+            }
         }
     }
 

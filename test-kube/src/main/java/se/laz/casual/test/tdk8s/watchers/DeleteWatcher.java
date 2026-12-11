@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025, The casual project. All rights reserved.
+ * Copyright (c) 2025 - 2026, The casual project. All rights reserved.
  *
  * This software is licensed under the MIT license, https://opensource.org/licenses/MIT
  */
@@ -72,6 +72,15 @@ public class DeleteWatcher<T> implements Watcher<T>
         {
             Thread.currentThread().interrupt();
             throw new TestKubeException( e );
+        }
+    }
+
+    public void cancel()
+    {
+        logger.log( DEBUG, () -> "Watcher has been cancelled." );
+        while( deleteLatch.getCount() != 0 )
+        {
+            deleteLatch.countDown();
         }
     }
 }

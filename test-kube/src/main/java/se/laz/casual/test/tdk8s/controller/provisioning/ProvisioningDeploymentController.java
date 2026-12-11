@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025, The casual project. All rights reserved.
+ * Copyright (c) 2025 - 2026, The casual project. All rights reserved.
  *
  * This software is licensed under the MIT license, https://opensource.org/licenses/MIT
  */
@@ -7,6 +7,7 @@
 package se.laz.casual.test.tdk8s.controller.provisioning;
 
 import io.fabric8.kubernetes.api.model.Pod;
+import io.fabric8.kubernetes.api.model.StatusDetails;
 import io.fabric8.kubernetes.api.model.apps.Deployment;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.dsl.PodResource;
@@ -21,6 +22,7 @@ import java.util.concurrent.TimeUnit;
 
 import static java.lang.System.Logger.Level.DEBUG;
 import static se.laz.casual.test.tdk8s.TestKube.RESOURCE_LABEL_NAME;
+import static se.laz.casual.test.tdk8s.watchers.WatcherStatusChecker.continueWatching;
 
 /**
  * Controls the provisioning of Deployment resources.
@@ -84,14 +86,21 @@ public class ProvisioningDeploymentController implements ScaleOperation<Deployme
         {
             RollableScalableResource<Deployment> deploymentResource = client.apps().deployments().resource( entry.getValue() );
 
-            deleteResourceWatchers.add( new DeleteResourceWatcher<>( deploymentResource ) );
+            DeleteResourceWatcher<Deployment> deploymentWatcher = new DeleteResourceWatcher<>( deploymentResource );
 
             //Add watches for all deployment pods to delete.
             List<PodResource> podList = lookupController.getPodsForDeploymentAsResources( entry.getKey() );
-            deleteResourceWatchers.add( new DeleteResourceWatcher<>( podList ) );
+            DeleteResourceWatcher<Pod> podWatcher = new DeleteResourceWatcher<>( podList );
 
-            deploymentResource.delete();
+
+            List<StatusDetails> deleteStatus = deploymentResource.delete();
             logger.log( DEBUG, () -> "Deployment deleted: " + entry.getKey() );
+
+            if( continueWatching( deleteStatus, deploymentWatcher, podWatcher ) )
+            {
+                deleteResourceWatchers.add( deploymentWatcher );
+                deleteResourceWatchers.add( podWatcher );
+            }
         }
     }
 

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025, The casual project. All rights reserved.
+ * Copyright (c) 2025 - 2026, The casual project. All rights reserved.
  *
  * This software is licensed under the MIT license, https://opensource.org/licenses/MIT
  */
@@ -114,11 +114,13 @@ public class DeleteResourceWatcher<T>
      */
     public void waitUntilDeleted()
     {
-        watcher.waitUntilDeleted();
-
-        for( Watch w : watches )
+        try
         {
-            w.close();
+            watcher.waitUntilDeleted();
+        }
+        finally
+        {
+            closeAllWatches();
         }
     }
 
@@ -136,10 +138,24 @@ public class DeleteResourceWatcher<T>
         }
         finally
         {
-            for( Watch w : watches )
-            {
-                w.close();
-            }
+            closeAllWatches();
+        }
+    }
+
+    /**
+     * Cancel the watcher, without waiting for deletions.
+     */
+    public void cancel()
+    {
+        watcher.cancel();
+        closeAllWatches();
+    }
+
+    private void closeAllWatches()
+    {
+        for( Watch w : watches )
+        {
+            w.close();
         }
     }
 }
