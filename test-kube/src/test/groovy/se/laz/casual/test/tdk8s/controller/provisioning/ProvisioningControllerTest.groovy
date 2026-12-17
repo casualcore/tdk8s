@@ -27,10 +27,12 @@ import io.fabric8.kubernetes.client.dsl.ServiceResource
 import se.laz.casual.test.tdk8s.TestKube
 import se.laz.casual.test.tdk8s.TestKubeException
 import se.laz.casual.test.tdk8s.probe.ProvisioningProbe
+import se.laz.casual.test.tdk8s.runtime.ServiceCleanupPolicy
 import se.laz.casual.test.tdk8s.store.ResourceNotFoundException
 import se.laz.casual.test.tdk8s.store.ResourcesStore
 import spock.lang.Specification
 
+import java.time.Duration
 import java.util.concurrent.TimeUnit
 
 class ProvisioningControllerTest extends Specification
@@ -90,7 +92,13 @@ class ProvisioningControllerTest extends Specification
 
     def setup()
     {
-        instance = new ProvisioningControllerImpl( provisioningProbeController, client, store, lookupController, label )
+        RetainedServiceRegistry.clear()
+        instance = new ProvisioningControllerImpl( provisioningProbeController, client, store, lookupController, label, ServiceCleanupPolicy.IMMEDIATE, Duration.ZERO )
+    }
+
+    def cleanup()
+    {
+        RetainedServiceRegistry.clear()
     }
 
     def "init applies managed resources in store with label applied and updates store, waits until resources are ready."()
@@ -448,6 +456,8 @@ class ProvisioningControllerTest extends Specification
 
     void mockCreateService( Service service )
     {
+        ServiceResource existingResource = mockServiceResource( service )
+        1* existingResource.get(  ) >> null
         ServiceResource resource = mockServiceResource( service )
         1* resource.serverSideApply(  ) >> service
     }

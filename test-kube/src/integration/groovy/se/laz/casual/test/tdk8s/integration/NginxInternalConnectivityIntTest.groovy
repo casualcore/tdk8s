@@ -56,7 +56,6 @@ class NginxInternalConnectivityIntTest extends Specification
         instance.destroy(  )
 
         assert client.pods(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  ).size(  ) == 0
-        assert client.services(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  ).size(  ) == 0
     }
 
     def "Execute curl to other pod via service from other pod."()

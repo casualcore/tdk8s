@@ -7,8 +7,10 @@
 package se.laz.casual.test.tdk8s.controller.provisioning;
 
 import io.fabric8.kubernetes.client.KubernetesClient;
+import se.laz.casual.test.tdk8s.runtime.ServiceCleanupPolicy;
 import se.laz.casual.test.tdk8s.store.ResourcesStore;
 
+import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -27,7 +29,7 @@ public class ProvisioningControllerImpl implements ProvisioningController
     private final ProvisioningServiceController provisioningServiceController;
     private final ProvisioningConfigMapController provisioningConfigMapController;
 
-    public ProvisioningControllerImpl( ProvisioningProbeController provisioningProbeController, KubernetesClient client, ResourcesStore resourcesStore, ResourceLookupController lookupController, String labelValue )
+    public ProvisioningControllerImpl( ProvisioningProbeController provisioningProbeController, KubernetesClient client, ResourcesStore resourcesStore, ResourceLookupController lookupController, String labelValue, ServiceCleanupPolicy serviceCleanupPolicy, Duration serviceSyncDelay )
     {
         this.provisioningProbeController = provisioningProbeController;
         this.resourcesStore = resourcesStore;
@@ -35,7 +37,8 @@ public class ProvisioningControllerImpl implements ProvisioningController
         this.provisioningDeploymentController = new ProvisioningDeploymentController( client, resourcesStore, lookupController,
                                                                                       labelValue );
         this.provisioningPodController = new ProvisioningPodController( client, resourcesStore, labelValue );
-        this.provisioningServiceController = new ProvisioningServiceController( client, resourcesStore, labelValue );
+        this.provisioningServiceController = new ProvisioningServiceController( client, resourcesStore, labelValue,
+                                                                                serviceCleanupPolicy, serviceSyncDelay );
         this.provisioningConfigMapController = new ProvisioningConfigMapController( client, resourcesStore, labelValue );
     }
 
@@ -49,10 +52,10 @@ public class ProvisioningControllerImpl implements ProvisioningController
     @Override
     public void initAsync()
     {
+        this.provisioningServiceController.initAsync();
         this.provisioningConfigMapController.initAsync();
         this.provisioningDeploymentController.initAsync();
         this.provisioningPodController.initAsync();
-        this.provisioningServiceController.initAsync();
     }
 
     @Override

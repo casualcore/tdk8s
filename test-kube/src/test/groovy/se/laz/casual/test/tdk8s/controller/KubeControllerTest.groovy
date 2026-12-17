@@ -7,6 +7,7 @@
 package se.laz.casual.test.tdk8s.controller
 
 import io.fabric8.kubernetes.client.KubernetesClient
+import se.laz.casual.test.tdk8s.runtime.ServiceCleanupPolicy
 import se.laz.casual.test.tdk8s.TestKube
 import se.laz.casual.test.tdk8s.controller.connection.ConnectionController
 import se.laz.casual.test.tdk8s.controller.exec.ExecController
@@ -17,6 +18,7 @@ import spock.lang.Shared
 import spock.lang.Specification
 
 import java.nio.file.Path
+import java.time.Duration
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
@@ -65,11 +67,40 @@ class KubeControllerTest extends Specification
         null     | null   | null
     }
 
+    def "Null serviceCleanupPolicy throws NullPointerException."()
+    {
+        when:
+        newBuilder()
+                .serviceCleanupPolicy( null )
+                .build()
+
+        then:
+        thrown NullPointerException
+    }
+
+    def "Invalid serviceSyncDelay throws expected exception."()
+    {
+        when:
+        newBuilder()
+                .serviceSyncDelay( delay )
+                .build()
+
+        then:
+        thrown expected
+
+        where:
+        delay                    || expected
+        null                     || NullPointerException
+        Duration.ofSeconds( -1 ) || IllegalArgumentException
+    }
+
     def "Provisioning delegates correctly."()
     {
         given:
         ProvisioningController pc = Mock()
         instance = newBuilder()
+                .serviceCleanupPolicy( ServiceCleanupPolicy.IMMEDIATE )
+                .serviceSyncDelay( Duration.ZERO )
                 .provisioningController( pc ).build(  )
 
         when:

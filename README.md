@@ -25,8 +25,14 @@ TODO: build status badges etc
   * [`port-forward`](#connect-via-port-forward) 
   * [Asynchronous Provisioning](#asynchronous-provisioning)
   * run [custom provisioning probes](#custom-provisioning-probes)
-  * [dynamically scale deployment](#dynamically-scale-deployments)
-  * [`k8s` Resources](#k8s-resources)
+  * [dynamically scale deployment](#dynamically-scale-deployments).
+  * [Service Provisioning](#service-provisioning)
+* [`k8s` Resources](#k8s-resources)
+  * [Helpers](#helpers) 
+    * [Update container images](#update-container-images)
+    * [Update container environment variables](#update-container-environment-variables)
+    * [Mount local files in container](#mount-local-file)
+  * [Grouping](#grouping)
 
 ## Overview
 
@@ -258,7 +264,8 @@ This provides the ability to:
 * Connect via [`port-forward`](#connect-via-port-forward).
 * [asynchronous provisioning](#asynchronous-provisioning).
 * run [custom provisioning probes](#custom-provisioning-probes).
-* [dynamically scale deployment](#dynamically-scale-deployments)
+* [dynamically scale deployment](#dynamically-scale-deployments).
+* configure [service provisioning](#service-provisioning).
 
 ### Access Managed Resources
 
@@ -494,15 +501,71 @@ When the scale operation is complete depends on the change in the number of repl
 
 This is enforced to ensure determinism around the state of the `k8s` `SUT` after the scale operation.
 
-### `k8s` Resources
+### Service Provisioning
 
-#### Definitions
+`Service` resources created by `tdk8s` are by default persisted until the end of the test session / run, in order to avoid 
+intermittent `k8s` networking race conditions without slowing down repeated tests:
+
+* **Delayed cleanup (`ServiceCleanupPolicy.DELAYED`):** During a JUnit Platform test session (`JUnit` 5/6, `Spock` 2.x),
+  `tdk8s` automatically retains managed `Service`s across `TestKube` instances and deletes them once when the session
+  closes. Outside a JUnit Platform session, `Service`s are deleted immediately on `destroy()`.
+* **Sync delay (`2s`):** When a `Service` is newly created (or adds new `(port, protocol)` entries), `tdk8s`
+  [pauses to allow networking changes to sync](#why-this-is-needed), before applying `Deployment`s and `Pod`s. Subsequent tests reusing an existing `Service` 
+  with the same ports pay **no delay** (`0 ms`).
+
+Both behaviours can be configured per `TestKube` instance via `TestKube.Builder`:
+
+* `serviceCleanupPolicy( ServiceCleanupPolicy )`:
+  * `ServiceCleanupPolicy.DELAYED` *(default)* - retain `Service`s for the test session and delete them once when the
+    session closes.
+  * `ServiceCleanupPolicy.IMMEDIATE` - delete `Service`s immediately during `TestKube#destroy()`.
+* `serviceSyncDelay( Duration )` - non-negative delay applied once for newly created `Service`s or added ports
+  (defaults to `2s`; use `Duration.ZERO` to disable).
+
+```java
+TestKube instance = TestKube.newBuilder()
+        .addService( "my-svc", service )
+        .addPod( "my-pod", pod )
+        .serviceCleanupPolicy( ServiceCleanupPolicy.IMMEDIATE )
+        .serviceSyncDelay( Duration.ofSeconds( 3 ) )
+        .build();
+```
+
+NOTE: Avoid mixing `IMMEDIATE` and `DELAYED` for the same `Service` name within a single test session. Depending on
+test execution order, the `Service` may be deleted and recreated mid-session (a `WARNING` is logged if this is
+detected).
+
+For working examples of both `IMMEDIATE` cleanup and `DELAYED` retention (verifying `ClusterIP` reuse), see
+[InitDestroyIntTest.groovy](./test-kube/src/integration/groovy/se/laz/casual/test/tdk8s/integration/InitDestroyIntTest.groovy).
+
+#### Why This Is Needed
+
+Rapidly creating, deleting, and recreating `Service` resources across integration tests can trigger two intermittent
+networking issues across `k8s` clusters:
+
+1. **`kube-proxy` dataplane sync race (`conntrack` blackhole):** `k8s` exposes no readiness status for when
+   `kube-proxy` (or a CNI dataplane) has finished programming rules for a new `ClusterIP`, and `kube-proxy` throttles
+   rule updates (`minSyncPeriod`, default `1s`). If a fast-starting `Pod` sends its first TCP `SYN` to a newly
+   allocated `ClusterIP` (or new port) before rules are synced, Linux `conntrack` records an un-DNAT'd `SYN_SENT` entry
+   and subsequent retries bypass `nat` until the OS retry timeout expires (~127s by default on Linux). Applying
+   `Service`s first with a one-time sync delay should prevent this.
+2. **Stale CoreDNS cache entries:** CoreDNS caches `Service` lookups for up to `30s` by default. Deleting and
+   recreating a `Service` with the same name allocates a new `ClusterIP`, which can cause subsequent tests to resolve
+   the deleted `ClusterIP` until the cache expires. Retaining `Service`s for the session keeps the same `ClusterIP`
+   across tests and eliminates repeated sync delays.
+
+The service provisioning defaults `tdk8s` applies removes the need for other mitigations to ensure stable test runs 
+e.g. cluster/CoreDNS changes, `initContainer`s in test pods, test specific pauses/ probing / sleeps.
+
+## `k8s` Resources
+
+### Definitions
 
 `k8s` managed resources are expected to be valid `fabric8` kubernetes java client api resource definitions.
 These resources should ideally be created with the use of helper methods to simplify their maintenance and modifications.
 Though there is technically nothing stopping you from using a `k8s` manifest file as a starting point which you then "edit".
 
-#### Labelling
+### Labelling
 
 `tdk8s` automatically adds a unique `tdk8s` label populated with a random `uuid` to all `k8s` resources created so they
 are clearly identifiable, though if you wish to control this value you can also specify this when defining the `TestKube`.
@@ -511,7 +574,7 @@ are clearly identifiable, though if you wish to control this value you can also 
 TestKube.newBuilder().label("my value").build();
 ```
 
-#### Helpers
+### Helpers
 
 It is recommended to create helper methods to simplify the creation of `k8s` resources as you require for your tests.
 Some simple helpers are also provided in the `se.laz.casual.test.tdk8s.resources` package for common operations:
@@ -520,7 +583,7 @@ Some simple helpers are also provided in the `se.laz.casual.test.tdk8s.resources
 * Updating environment variables on a `Pod` or `Deployment` container.
 * Mount a local file on a `Pod` or `Deployment` container.
 
-##### Update Container Images
+#### Update Container Images
 
 If you want to reuse an existing definition of a `Pod` or `Deployment`, but with different versions of a container image.
 For example, this can be useful for running regression and compatability tests with different versions of backend dependencies.
@@ -541,7 +604,7 @@ deployment = ImageUpdater.setImage( deployment, "new-image:0.0.3" );
 deployment = ImageUpdater.setImage( deployment, "new-image:0.0.3", "nginx" );
 ```
 
-##### Update Container Environment Variables
+#### Update Container Environment Variables
 
 If you want to reuse an existing definition of a `Pod` or `Deployment`, but with different environment variables.
 For example, this can be useful for running test with different configurations of the container.
@@ -593,7 +656,7 @@ deployment = EnvironmentUpdater.clearEnvs( deployment );
 deployment = EnvironmentUpdater.clearEnvs( deployment, "nginx" );
 ```
 
-##### Mount Local File
+#### Mount Local File
 
 If you need to test different configurations of a `Pod` or `Deployment` which requires changing a container file.
 For example, this can be useful for running tests with different features enabled or disabled without needing to
@@ -630,7 +693,7 @@ instance.init();
 ```
 For a working example of this see [ConfigMap Mount Integration Test](./test-kube/src/integration/groovy/se/laz/casual/test/tdk8s/integration/ConfigMapMountInt.groovy).
 
-#### Grouping
+### Grouping
 
 If you wish to have different groups of resources for more granular control over longer living resources, you can create
 multiple `TestKube` instances: 
@@ -638,7 +701,9 @@ multiple `TestKube` instances:
 * initialised before each test (`Spock` `setup`, `Junit` `@Before`) and destroyed after each test (`Spock` `cleanup`, `Junit` `@After`) 
 * or even manually within the test itself.
 
-For a working example of this see the [MultiTestKube Integration Test](./test-kube/src/integration/groovy/se/laz/casual/test/tdk8s/integration/MultiTestKubesIntTest.groovy). 
+`Service` resources created by `tdk8s` are by default persisted for the duration of a test session, see more in [service provisioning](#service-provisioning).
+
+For a working example of this see the [MultiTestKube Integration Test](./test-kube/src/integration/groovy/se/laz/casual/test/tdk8s/integration/MultiTestKubesIntTest.groovy).
 
 NOTE: Be aware that the time taken to provision `k8s` resources is dependent upon among other things, container image sizes, their readiness requirements and
 available `k8s` compute resources. Therefore, you can quickly end up with very **slow tests executions** if you are not careful.
