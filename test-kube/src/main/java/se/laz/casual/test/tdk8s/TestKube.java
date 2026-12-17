@@ -16,10 +16,13 @@ import se.laz.casual.test.tdk8s.connection.KubeConnection;
 import se.laz.casual.test.tdk8s.controller.KubeController;
 import se.laz.casual.test.tdk8s.controller.connection.Connectable;
 import se.laz.casual.test.tdk8s.controller.provisioning.Provisionable;
+import se.laz.casual.test.tdk8s.controller.provisioning.ProvisioningServiceController;
 import se.laz.casual.test.tdk8s.probe.ProvisioningProbe;
+import se.laz.casual.test.tdk8s.runtime.ServiceCleanupPolicy;
 import se.laz.casual.test.tdk8s.store.ResourcesStore;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -85,6 +88,8 @@ public class TestKube implements Provisionable, Connectable
                     .client( this.client )
                     .label( this.label )
                     .resourcesStore( this.resourcesStore )
+                    .serviceCleanupPolicy( builder.serviceCleanupPolicy )
+                    .serviceSyncDelay( builder.serviceSyncDelay )
                     .build();
         }
 
@@ -236,6 +241,8 @@ public class TestKube implements Provisionable, Connectable
         private Map<String, ConfigMap> configMaps = new HashMap<>();
         private KubeController kubeController;
         private ResourcesStore resourcesStore;
+        private ServiceCleanupPolicy serviceCleanupPolicy = ServiceCleanupPolicy.DELAYED;
+        private Duration serviceSyncDelay = ProvisioningServiceController.DEFAULT_SERVICE_SYNC_DELAY;
 
         /**
          * Provide a configured KubernetesClient when the default created,
@@ -376,6 +383,44 @@ public class TestKube implements Provisionable, Connectable
         public Builder addProvisioningProbe( String name, ProvisioningProbe probe )
         {
             this.initProbes.put( name, probe );
+            return this;
+        }
+
+        /**
+         * Control when managed {@link Service} resources are deleted. Defaults to
+         * {@link ServiceCleanupPolicy#DELAYED}.
+         * <p>
+         * With {@link ServiceCleanupPolicy#DELAYED}, Services are retained across {@code TestKube}
+         * instances during a JUnit Platform test session and cleaned up once when the session closes,
+         * avoiding ClusterIP churn, {@code kube-proxy} sync races, and stale DNS cache entries.
+         * Use {@link ServiceCleanupPolicy#IMMEDIATE} to delete Services immediately during
+         * {@link TestKube#destroy()}.
+         * </p>
+         *
+         * @param serviceCleanupPolicy policy controlling Service cleanup timing.
+         * @return the builder.
+         */
+        public Builder serviceCleanupPolicy( ServiceCleanupPolicy serviceCleanupPolicy )
+        {
+            this.serviceCleanupPolicy = serviceCleanupPolicy;
+            return this;
+        }
+
+        /**
+         * Configure the one-time delay applied after creating a brand-new {@link Service} (or adding
+         * new ports to an existing Service) before Pods and Deployments are applied, allowing
+         * {@code kube-proxy} time to sync rules. Defaults to 2 seconds.
+         * <p>
+         * This delay is skipped when all Services already exist with the requested ports, or when
+         * set to {@link Duration#ZERO}.
+         * </p>
+         *
+         * @param serviceSyncDelay non-null, non-negative delay duration.
+         * @return the builder.
+         */
+        public Builder serviceSyncDelay( Duration serviceSyncDelay )
+        {
+            this.serviceSyncDelay = serviceSyncDelay;
             return this;
         }
 

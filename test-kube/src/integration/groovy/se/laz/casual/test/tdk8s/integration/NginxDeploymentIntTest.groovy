@@ -58,7 +58,6 @@ class NginxDeploymentIntTest extends Specification
 
         assert client.pods(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  ).size(  ) == 0
         assert client.apps(  ).deployments(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  ).size(  ) == 0
-        assert client.services(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  ).size(  ) == 0
     }
 
     def "Connect to deployment, port 80, using port forward."()

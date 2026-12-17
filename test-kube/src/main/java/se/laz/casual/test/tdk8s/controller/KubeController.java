@@ -7,6 +7,7 @@
 package se.laz.casual.test.tdk8s.controller;
 
 import io.fabric8.kubernetes.client.KubernetesClient;
+import se.laz.casual.test.tdk8s.runtime.ServiceCleanupPolicy;
 import se.laz.casual.test.tdk8s.TestKube;
 import se.laz.casual.test.tdk8s.connection.KubeConnection;
 import se.laz.casual.test.tdk8s.controller.connection.ConnectionController;
@@ -21,6 +22,7 @@ import se.laz.casual.test.tdk8s.controller.provisioning.ProvisioningController;
 import se.laz.casual.test.tdk8s.controller.provisioning.ProvisioningControllerImpl;
 import se.laz.casual.test.tdk8s.controller.provisioning.ProvisioningProbeController;
 import se.laz.casual.test.tdk8s.controller.provisioning.ProvisioningProbeControllerImpl;
+import se.laz.casual.test.tdk8s.controller.provisioning.ProvisioningServiceController;
 import se.laz.casual.test.tdk8s.controller.provisioning.ResourceLookupController;
 import se.laz.casual.test.tdk8s.controller.provisioning.ResourceLookupControllerImpl;
 import se.laz.casual.test.tdk8s.controller.runtime.RuntimeController;
@@ -31,6 +33,7 @@ import se.laz.casual.test.tdk8s.exec.ExecResult;
 import se.laz.casual.test.tdk8s.store.ResourcesStore;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
@@ -200,6 +203,8 @@ public class KubeController implements ProvisioningController, ConnectionControl
         private KubernetesClient client;
         private ResourcesStore store;
         private String label;
+        private ServiceCleanupPolicy serviceCleanupPolicy = ServiceCleanupPolicy.DELAYED;
+        private Duration serviceSyncDelay = ProvisioningServiceController.DEFAULT_SERVICE_SYNC_DELAY;
 
         private ResourceLookupController resourceLookupController;
         private NetworkController networkController;
@@ -239,6 +244,18 @@ public class KubeController implements ProvisioningController, ConnectionControl
             return this;
         }
 
+        public Builder serviceCleanupPolicy( ServiceCleanupPolicy serviceCleanupPolicy )
+        {
+            this.serviceCleanupPolicy = serviceCleanupPolicy;
+            return this;
+        }
+
+        public Builder serviceSyncDelay( Duration serviceSyncDelay )
+        {
+            this.serviceSyncDelay = serviceSyncDelay;
+            return this;
+        }
+
         Builder provisioningController( ProvisioningController provisioningController )
         {
             this.provisioningController = provisioningController;
@@ -271,17 +288,23 @@ public class KubeController implements ProvisioningController, ConnectionControl
 
         public KubeController build()
         {
-            checkNulls();
+            validate();
             initControllers();
 
             return new KubeController( this );
         }
 
-        private void checkNulls()
+        private void validate()
         {
             Objects.requireNonNull( this.testKube, "TestKube is null." );
             Objects.requireNonNull( this.client, "Kubernetes client is null." );
             Objects.requireNonNull( this.label, "Label is null." );
+            Objects.requireNonNull( this.serviceCleanupPolicy, "Service cleanup policy is null." );
+            Objects.requireNonNull( this.serviceSyncDelay, "Service sync delay is null." );
+            if( this.serviceSyncDelay.isNegative() )
+            {
+                throw new IllegalArgumentException( "Service sync delay must not be negative." );
+            }
         }
 
         private void initControllers()
@@ -323,7 +346,8 @@ public class KubeController implements ProvisioningController, ConnectionControl
             if( this.provisioningController == null )
             {
                 this.provisioningController = new ProvisioningControllerImpl( provisioningProbeController, client, store,
-                                                                              resourceLookupController, label );
+                                                                              resourceLookupController, label,
+                                                                              serviceCleanupPolicy, serviceSyncDelay );
             }
         }
 

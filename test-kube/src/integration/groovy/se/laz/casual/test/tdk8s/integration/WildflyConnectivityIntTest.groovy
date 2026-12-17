@@ -55,7 +55,6 @@ class WildflyConnectivityIntTest extends Specification
         instance.destroy(  )
 
         assert client.pods(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  ).size(  ) == 0
-        assert client.services(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  ).size(  ) == 0
     }
 
     def "Connection to pod, port 9990 using port forward."()

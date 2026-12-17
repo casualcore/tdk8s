@@ -10,6 +10,7 @@ import io.fabric8.kubernetes.api.model.Pod
 import io.fabric8.kubernetes.api.model.Service
 import io.fabric8.kubernetes.client.KubernetesClient
 import io.fabric8.kubernetes.client.KubernetesClientBuilder
+import se.laz.casual.test.tdk8s.runtime.ServiceCleanupPolicy
 import se.laz.casual.test.tdk8s.TestKube
 import se.laz.casual.test.tdk8s.sample.NginxResources
 import spock.lang.Shared
@@ -35,7 +36,6 @@ class InitDestroyIntTest extends Specification
     def cleanupSpec()
     {
         assert client.pods(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  ).size(  ) == 0
-        assert client.services(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  ).size(  ) == 0
     }
 
     def "Create TestKube with a single pod resource."()
@@ -96,15 +96,18 @@ class InitDestroyIntTest extends Specification
         client.pods(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  ).size(  ) == 0
     }
 
-    def "Create and destroy single service."()
+    def "Create and destroy single service immediately when serviceCleanupPolicy is IMMEDIATE."()
     {
         given:
-        String serviceName = NginxResources.SIMPLE_NGINX_SERVICE_NAME
-        Service service = NginxResources.SIMPLE_NGINX_SERVICE
+        String serviceName = NginxResources.SIMPLE_NGINX_SERVICE_NAME + "-immediate"
+        Service service = NginxResources.SIMPLE_NGINX_SERVICE.edit()
+                .editMetadata().withName( serviceName ).endMetadata()
+                .build()
 
         when:
         TestKube instance = TestKube.newBuilder(  )
                 .label( id )
+                .serviceCleanupPolicy( ServiceCleanupPolicy.IMMEDIATE )
                 .addService( serviceName, service ).build(  )
         instance.init(  )
 
@@ -116,5 +119,42 @@ class InitDestroyIntTest extends Specification
 
         then:
         client.services(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  ).size(  ) == 0
+    }
+
+    def "Create and retain single service across TestKube instances with same ClusterIP."()
+    {
+        given:
+        String serviceName = NginxResources.SIMPLE_NGINX_SERVICE_NAME
+        Service service = NginxResources.SIMPLE_NGINX_SERVICE
+
+        when:
+        TestKube instance1 = TestKube.newBuilder(  )
+                .label( id )
+                .addService( serviceName, service ).build(  )
+        instance1.init(  )
+        String firstClusterIp = instance1.getServices().get( serviceName ).getSpec().getClusterIP()
+
+        then:
+        firstClusterIp != null
+        client.services(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  ).size(  ) == 1
+
+        when:
+        instance1.destroy(  )
+
+        then:
+        client.services(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  ).size(  ) == 1
+
+        when:
+        TestKube instance2 = TestKube.newBuilder(  )
+                .label( id )
+                .addService( serviceName, service ).build(  )
+        instance2.init(  )
+        String secondClusterIp = instance2.getServices().get( serviceName ).getSpec().getClusterIP()
+
+        then:
+        secondClusterIp == firstClusterIp
+
+        cleanup:
+        instance2?.destroy(  )
     }
 }

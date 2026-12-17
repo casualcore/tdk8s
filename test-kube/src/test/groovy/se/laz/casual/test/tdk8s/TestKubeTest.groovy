@@ -18,8 +18,11 @@ import io.fabric8.kubernetes.client.KubernetesClient
 import io.fabric8.kubernetes.client.KubernetesClientBuilder
 import se.laz.casual.test.tdk8s.controller.KubeController
 import se.laz.casual.test.tdk8s.probe.ProvisioningProbe
+import se.laz.casual.test.tdk8s.runtime.ServiceCleanupPolicy
 import spock.lang.Shared
 import spock.lang.Specification
+
+import java.time.Duration
 
 class TestKubeTest extends Specification
 {
@@ -221,5 +224,40 @@ class TestKubeTest extends Specification
 
         then:
         actual == expected
+    }
+
+    def "Configure serviceCleanupPolicy and serviceSyncDelay."()
+    {
+        when:
+        instance = TestKube.newBuilder()
+                .serviceCleanupPolicy( ServiceCleanupPolicy.IMMEDIATE )
+                .serviceSyncDelay( Duration.ofSeconds( 1 ) )
+                .build()
+
+        then:
+        instance != null
+    }
+
+    def "Null serviceCleanupPolicy throws NullPointerException."()
+    {
+        when:
+        TestKube.newBuilder().serviceCleanupPolicy( null ).build()
+
+        then:
+        thrown NullPointerException
+    }
+
+    def "Invalid serviceSyncDelay throws expected exception."()
+    {
+        when:
+        TestKube.newBuilder().serviceSyncDelay( delay ).build()
+
+        then:
+        thrown expected
+
+        where:
+        delay                    || expected
+        null                     || NullPointerException
+        Duration.ofSeconds( -1 ) || IllegalArgumentException
     }
 }

@@ -59,7 +59,6 @@ class MultiTestKubesIntTest extends Specification
         instance.destroy(  )
 
         assert client.pods(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  ).size(  ) == 0
-        assert client.services(  ).withLabel( RESOURCE_LABEL_NAME, id ).list().getItems(  ).size(  ) == 0
     }
 
     def setup()
@@ -79,7 +78,6 @@ class MultiTestKubesIntTest extends Specification
     {
         instance2.destroy(  )
         assert client.pods(  ).withLabel( RESOURCE_LABEL_NAME, id2 ).list().getItems(  ).size(  ) == 0
-        assert client.services(  ).withLabel( RESOURCE_LABEL_NAME, id2 ).list().getItems(  ).size(  ) == 0
     }
 
     def "Connect to both."()

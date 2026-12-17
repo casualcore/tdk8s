@@ -16,6 +16,7 @@ dependencies {
     api libs.fabric8
     implementation libs.failsafe
     implementation libs.apache_commons_compress
+    compileOnly libs.junit_platform_launcher
 
     testImplementation libs.system_lambda
     testImplementation project(":test-kube-samples")
